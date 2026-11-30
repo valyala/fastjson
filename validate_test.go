@@ -47,6 +47,35 @@ func TestValidateNumberZeroLen(t *testing.T) {
 	}
 }
 
+func TestValidateMaxDepth(t *testing.T) {
+	f := func(depth int, expectErr bool) {
+		t.Helper()
+		for _, s := range []string{
+			strings.Repeat("[", depth) + strings.Repeat("]", depth),
+			strings.Repeat(`{"f":`, depth-1) + "{}" + strings.Repeat("}", depth-1),
+		} {
+			err := Validate(s)
+			if expectErr && err == nil {
+				t.Fatalf("expecting non-nil error when validating JSON with depth %d", depth)
+			}
+			if !expectErr && err != nil {
+				t.Fatalf("unexpected error when validating JSON with depth %d: %s", depth, err)
+			}
+
+			// Validate must agree with Parse on the depth limit.
+			_, err = Parse(s)
+			if expectErr && err == nil {
+				t.Fatalf("expecting non-nil error when parsing JSON with depth %d", depth)
+			}
+			if !expectErr && err != nil {
+				t.Fatalf("unexpected error when parsing JSON with depth %d: %s", depth, err)
+			}
+		}
+	}
+	f(MaxDepth, false)
+	f(MaxDepth+1, true)
+}
+
 func TestValidate(t *testing.T) {
 	var tests = []string{
 		"",
@@ -108,7 +137,7 @@ func TestValidate(t *testing.T) {
 		`{"foo\WW": 4}`, // unknown escape sequence
 		`{"foo": 3 "bar"}`,
 		` {}    `,
-		strings.Repeat(`{"f":`, 1000) + "{}" + strings.Repeat("}", 1000),
+		strings.Repeat(`{"f":`, 100) + "{}" + strings.Repeat("}", 100),
 		`{"foo": [{"":3, "4": "3"}, 4, {}], "t_wo": 1}`,
 		` {"foo": 2,"fudge}`,
 		`{{"foo": }}`,
@@ -126,7 +155,7 @@ func TestValidate(t *testing.T) {
 		// array
 		`[]`,
 		`[ 1, {}]`,
-		strings.Repeat("[", 1000) + strings.Repeat("]", 1000),
+		strings.Repeat("[", 100) + strings.Repeat("]", 100),
 		`[1, 2, 3, 4, {}]`,
 		`[`,
 		`[1,`,
