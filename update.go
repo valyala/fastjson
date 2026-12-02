@@ -10,7 +10,7 @@ func (o *Object) Del(key string) {
 	if o == nil {
 		return
 	}
-	if !o.keysUnescaped && strings.IndexByte(key, '\\') < 0 {
+	if !o.keysUnescaped && !o.hasEscapedKeys && strings.IndexByte(key, '\\') < 0 {
 		// Fast path - try searching for the key without object keys unescaping.
 		kvs := o.kvs
 		for i := range kvs {

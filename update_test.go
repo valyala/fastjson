@@ -101,3 +101,26 @@ func TestValueDelSet(t *testing.T) {
 	v.Set("x", MustParse(`[]`))
 	v.SetArrayItem(1, MustParse(`[]`))
 }
+
+func TestObjectDelEscapedDuplicateKey(t *testing.T) {
+	var p Parser
+
+	v, err := p.Parse(`{"f\u006fo":"escaped","foo":"raw"}`)
+	if err != nil {
+		t.Fatalf("unexpected error during parse: %s", err)
+	}
+	o, err := v.Object()
+	if err != nil {
+		t.Fatalf("cannot obtain object: %s", err)
+	}
+
+	// Del must delete the same entry, which is returned by Get.
+	o.Del("foo")
+	if o.Len() != 1 {
+		t.Fatalf("unexpected number of items left; got %d; want %d", o.Len(), 1)
+	}
+	sb := o.Get("foo").GetStringBytes()
+	if string(sb) != "raw" {
+		t.Fatalf("unexpected value left after deleting the first entry; got %q; want %q", sb, "raw")
+	}
+}

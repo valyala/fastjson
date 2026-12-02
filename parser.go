@@ -231,6 +231,7 @@ func (c *cache) parseObject(s string, depth int) (*Value, string, error) {
 	o.o.reset()
 	for {
 		var err error
+		var escaped bool
 		kv := o.o.getKV()
 
 		// Parse key.
@@ -238,9 +239,12 @@ func (c *cache) parseObject(s string, depth int) (*Value, string, error) {
 		if len(s) == 0 || s[0] != '"' {
 			return nil, s, fmt.Errorf(`cannot find opening '"" for object key`)
 		}
-		kv.k, s, err = parseRawKey(s[1:])
+		kv.k, s, escaped, err = parseRawKey(s[1:])
 		if err != nil {
 			return nil, s, fmt.Errorf("cannot parse object key: %s", err)
+		}
+		if escaped {
+			o.o.hasEscapedKeys = true
 		}
 		s = skipWS(s)
 		if len(s) == 0 || s[0] != ':' {
@@ -377,18 +381,21 @@ func unescapeStringBestEffort(s string) string {
 
 // parseRawKey is similar to parseRawString, but is optimized
 // for small-sized keys without escape sequences.
-func parseRawKey(s string) (string, string, error) {
+//
+// It also returns whether the key contains escape sequences.
+func parseRawKey(s string) (string, string, bool, error) {
 	for i := range len(s) {
 		if s[i] == '"' {
 			// Fast path.
-			return s[:i], s[i+1:], nil
+			return s[:i], s[i+1:], false, nil
 		}
 		if s[i] == '\\' {
 			// Slow path.
-			return parseRawString(s)
+			rs, tail, err := parseRawString(s)
+			return rs, tail, true, err
 		}
 	}
-	return s, "", fmt.Errorf(`missing closing '"'`)
+	return s, "", false, fmt.Errorf(`missing closing '"'`)
 }
 
 func parseRawString(s string) (string, string, error) {
@@ -455,6 +462,9 @@ func parseRawNumber(s string) (string, string, error) {
 type Object struct {
 	kvs           []kv
 	keysUnescaped bool
+
+	// hasEscapedKeys is set if at least a single key in kvs contains escape sequences.
+	hasEscapedKeys bool
 }
 
 func (o *Object) reset() {
@@ -463,6 +473,7 @@ func (o *Object) reset() {
 	o.kvs = o.kvs[:0]
 
 	o.keysUnescaped = false
+	o.hasEscapedKeys = false
 }
 
 // MarshalTo appends marshaled o to dst and returns the result.
@@ -531,8 +542,11 @@ func (o *Object) Len() int {
 //
 // The returned value is valid until Parse is called on the Parser returned o.
 func (o *Object) Get(key string) *Value {
-	if !o.keysUnescaped && strings.IndexByte(key, '\\') < 0 {
+	if !o.keysUnescaped && !o.hasEscapedKeys && strings.IndexByte(key, '\\') < 0 {
 		// Fast path - try searching for the key without object keys unescaping.
+		// It is safe only if there are no escaped keys, since an escaped key
+		// may match the key after unescaping and must take precedence over
+		// the subsequent keys.
 		kvs := o.kvs
 		for i := range kvs {
 			kv := &kvs[i]
