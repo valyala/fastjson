@@ -118,7 +118,7 @@ func TestParseRawString(t *testing.T) {
 			}
 
 			// parseRawKey results must be identical to parseRawString.
-			rs, tail, err = parseRawKey(s[1:])
+			rs, tail, _, err = parseRawKey(s[1:])
 			if err != nil {
 				t.Fatalf("unexpected error on parseRawKey: %s", err)
 			}
@@ -160,7 +160,7 @@ func TestParseRawString(t *testing.T) {
 			}
 
 			// parseRawKey results must be identical to parseRawString.
-			_, tail, err = parseRawKey(s[1:])
+			_, tail, _, err = parseRawKey(s[1:])
 			if err == nil {
 				t.Fatalf("expecting non-nil error on parseRawKey")
 			}
@@ -526,6 +526,32 @@ func TestValueGet(t *testing.T) {
 	})
 
 	pp.Put(p)
+}
+
+func TestObjectGetEscapedDuplicateKey(t *testing.T) {
+	var p Parser
+
+	v, err := p.Parse(`{"f\u006fo":"escaped","foo":"raw"}`)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+	o, err := v.Object()
+	if err != nil {
+		t.Fatalf("cannot obtain object: %s", err)
+	}
+
+	// The result mustn't depend on whether the object keys are already unescaped.
+	sb := o.Get("foo").GetStringBytes()
+	if string(sb) != "escaped" {
+		t.Fatalf("unexpected value before keys unescaping; got %q; want %q", sb, "escaped")
+	}
+	if o.Get("non-existing-key") != nil {
+		t.Fatalf("expecting nil value for non-existing key")
+	}
+	sb = o.Get("foo").GetStringBytes()
+	if string(sb) != "escaped" {
+		t.Fatalf("unexpected value after keys unescaping; got %q; want %q", sb, "escaped")
+	}
 }
 
 func TestParserParse(t *testing.T) {
