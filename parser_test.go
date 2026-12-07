@@ -86,6 +86,11 @@ func TestUnescapeStringBestEffort(t *testing.T) {
 		testUnescapeStringBestEffort(t, `\"x\uyz\"`, `"x\uyz"`)
 		testUnescapeStringBestEffort(t, `\u12\"пролw`, `\u12"пролw`)
 		testUnescapeStringBestEffort(t, `п\ud83eи`, "п\\ud83eи")
+		testUnescapeStringBestEffort(t, `\ud800\u0041`, `\ud800A`)
+		testUnescapeStringBestEffort(t, `\udc00\u0041`, `\udc00A`)
+		testUnescapeStringBestEffort(t, `a\udc00\u0022b`, `a\udc00"b`)
+		testUnescapeStringBestEffort(t, `\udc00\ud83e\udd2d`, "\\udc00🤭")
+		testUnescapeStringBestEffort(t, `\udc00\udd2d`, `\udc00\udd2d`)
 	})
 }
 
