@@ -66,9 +66,11 @@ func TestValidate(t *testing.T) {
 		`"\uz"`,
 		` "\`,
 		` "\z`,
-		" \"f\x00o\"",  // control char
-		"\"foo\nbar\"", // control char
-		`"foo\qw"`,     // unknown escape sequence
+		" \"f\x00o\"",         // control char
+		"\"foo\nbar\"",        // control char
+		"\"\x01foo\\t\"",      // control char before escape sequence
+		"\"foo\nbar\\u0020\"", // control char before escape sequence
+		`"foo\qw"`,            // unknown escape sequence
 		` "foo`,
 		` "\uazaa" `,
 		`"\"\\\/\b\f\n\r\t"`,
@@ -105,7 +107,8 @@ func TestValidate(t *testing.T) {
 		"{}",
 		`{"foo": 3}`,
 		"{\"f\x00oo\": 3}",
-		`{"foo\WW": 4}`, // unknown escape sequence
+		"{\"f\x00oo\\t\": 3}", // control char in key before escape sequence
+		`{"foo\WW": 4}`,       // unknown escape sequence
 		`{"foo": 3 "bar"}`,
 		` {}    `,
 		strings.Repeat(`{"f":`, 1000) + "{}" + strings.Repeat("}", 1000),

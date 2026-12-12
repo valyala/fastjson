@@ -201,10 +201,13 @@ func validateString(s string) (string, string, error) {
 	if err != nil {
 		return rs, tail, err
 	}
+	// The loop below consumes rs escape sequence by escape sequence,
+	// so keep the full raw string for returning it to the caller.
+	sv := rs
 	for {
 		n := strings.IndexByte(rs, '\\')
 		if n < 0 {
-			return rs, tail, nil
+			return sv, tail, nil
 		}
 		n++
 		if n >= len(rs) {
