@@ -83,6 +83,9 @@ func (o *Object) Set(key string, value *Value) {
 
 // Set sets (key, value) entry in the array or object v.
 //
+// If v is an array, then the key must be a non-negative decimal index.
+// The array is padded with nulls if the index is past its end.
+//
 // The value must be unchanged during v lifetime.
 func (v *Value) Set(key string, value *Value) {
 	if v == nil {
@@ -102,6 +105,8 @@ func (v *Value) Set(key string, value *Value) {
 }
 
 // SetArrayItem sets the value in the array v at idx position.
+//
+// The array is padded with nulls if idx is past its end.
 //
 // The value must be unchanged during v lifetime.
 func (v *Value) SetArrayItem(idx int, value *Value) {
