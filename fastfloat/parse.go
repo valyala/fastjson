@@ -98,7 +98,7 @@ func ParseInt64BestEffort(s string) int64 {
 	}
 	i := uint(0)
 	minus := s[0] == '-'
-	if minus {
+	if s[0] == '-' || s[0] == '+' {
 		i++
 		if i >= uint(len(s)) {
 			return 0
@@ -148,7 +148,7 @@ func ParseInt64(s string) (int64, error) {
 	}
 	i := uint(0)
 	minus := s[0] == '-'
-	if minus {
+	if s[0] == '-' || s[0] == '+' {
 		i++
 		if i >= uint(len(s)) {
 			return 0, fmt.Errorf("cannot parse int64 from %q", s)
@@ -206,7 +206,7 @@ func ParseBestEffort(s string) float64 {
 	}
 	i := uint(0)
 	minus := s[0] == '-'
-	if minus {
+	if s[0] == '-' || s[0] == '+' {
 		i++
 		if i >= uint(len(s)) {
 			return 0
@@ -364,7 +364,7 @@ func Parse(s string) (float64, error) {
 	}
 	i := uint(0)
 	minus := s[0] == '-'
-	if minus {
+	if s[0] == '-' || s[0] == '+' {
 		i++
 		if i >= uint(len(s)) {
 			return 0, fmt.Errorf("cannot parse float64 from %q", s)
