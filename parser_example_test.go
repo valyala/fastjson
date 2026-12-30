@@ -181,6 +181,26 @@ func ExampleObject_Visit() {
 	// string "foobar"
 }
 
+func ExampleValue_String() {
+	data := []byte(`{"message":"Say \"hello\""}`)
+	v, err := fastjson.ParseBytes(data)
+	if err != nil {
+		log.Fatalf("cannot parse json: %s", err)
+	}
+
+	// String returns JSON, including the surrounding quotes and escapes.
+	fmt.Println(v.Get("message").String())
+
+	// GetString and GetStringBytes return the decoded text.
+	fmt.Println(fastjson.GetString(data, "message"))
+	fmt.Printf("%s\n", v.GetStringBytes("message"))
+
+	// Output:
+	// "Say \"hello\""
+	// Say "hello"
+	// Say "hello"
+}
+
 func ExampleValue_GetStringBytes() {
 	s := `[
 		{"foo": "bar"},
