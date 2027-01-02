@@ -101,3 +101,134 @@ func TestValueDelSet(t *testing.T) {
 	v.Set("x", MustParse(`[]`))
 	v.SetArrayItem(1, MustParse(`[]`))
 }
+
+func TestObjectDelClearsReferences(t *testing.T) {
+	checkTailCleared := func(t *testing.T, o *Object) {
+		t.Helper()
+		tail := o.kvs[len(o.kvs):cap(o.kvs)]
+		for i, item := range tail {
+			if item.k != "" || item.v != nil {
+				t.Fatalf("stale reference retained in Object.kvs tail[%d]: k=%q, v=%v", i, item.k, item.v)
+			}
+		}
+	}
+
+	t.Run("fast-path", func(t *testing.T) {
+		var p Parser
+		v, err := p.Parse(`{"a":"val_a","b":"val_b","c":"val_c"}`)
+		if err != nil {
+			t.Fatalf("unexpected error: %s", err)
+		}
+		o, err := v.Object()
+		if err != nil {
+			t.Fatalf("unexpected error: %s", err)
+		}
+
+		o.Del("a")
+		if got := o.String(); got != `{"b":"val_b","c":"val_c"}` {
+			t.Fatalf("unexpected object after deleting first key; got %q", got)
+		}
+		checkTailCleared(t, o)
+
+		o.Del("c")
+		if got := o.String(); got != `{"b":"val_b"}` {
+			t.Fatalf("unexpected object after deleting last key; got %q", got)
+		}
+		checkTailCleared(t, o)
+
+		o.Del("b")
+		if got := o.String(); got != `{}` {
+			t.Fatalf("unexpected object after deleting remaining key; got %q", got)
+		}
+		checkTailCleared(t, o)
+	})
+
+	t.Run("slow-path", func(t *testing.T) {
+		var p Parser
+		v, err := p.Parse(`{"k\na":"val_a","k\nb":"val_b"}`)
+		if err != nil {
+			t.Fatalf("unexpected error: %s", err)
+		}
+		o, err := v.Object()
+		if err != nil {
+			t.Fatalf("unexpected error: %s", err)
+		}
+
+		o.Del("k\na")
+		if got := o.String(); got != `{"k\nb":"val_b"}` {
+			t.Fatalf("unexpected object after deleting escaped key; got %q", got)
+		}
+		checkTailCleared(t, o)
+
+		o.Del("k\nb")
+		if got := o.String(); got != `{}` {
+			t.Fatalf("unexpected object after deleting remaining escaped key; got %q", got)
+		}
+		checkTailCleared(t, o)
+	})
+
+	t.Run("arena-reset-after-del", func(t *testing.T) {
+		var a Arena
+		v := a.NewObject()
+		v.Set("first", MustParse(`"ext1"`))
+		v.Set("second", MustParse(`"ext2"`))
+		v.Del("first")
+
+		o := v.GetObject()
+		checkTailCleared(t, o)
+
+		a.Reset()
+		checkTailCleared(t, &a.c.vs[:cap(a.c.vs)][0].o)
+	})
+}
+
+func TestValueArrayDelClearsReferences(t *testing.T) {
+	checkTailCleared := func(t *testing.T, v *Value) {
+		t.Helper()
+		tail := v.a[len(v.a):cap(v.a)]
+		for i, item := range tail {
+			if item != nil {
+				t.Fatalf("stale reference retained in Value.a tail[%d]: %v", i, item)
+			}
+		}
+	}
+
+	t.Run("parser", func(t *testing.T) {
+		var p Parser
+		v, err := p.Parse(`["a","b","c"]`)
+		if err != nil {
+			t.Fatalf("unexpected error: %s", err)
+		}
+
+		v.Del("0")
+		if got := v.String(); got != `["b","c"]` {
+			t.Fatalf("unexpected array after deleting first item; got %q", got)
+		}
+		checkTailCleared(t, v)
+
+		v.Del("1")
+		if got := v.String(); got != `["b"]` {
+			t.Fatalf("unexpected array after deleting last item; got %q", got)
+		}
+		checkTailCleared(t, v)
+
+		v.Del("0")
+		if got := v.String(); got != `[]` {
+			t.Fatalf("unexpected array after deleting remaining item; got %q", got)
+		}
+		checkTailCleared(t, v)
+	})
+
+	t.Run("arena-reset-after-del", func(t *testing.T) {
+		var a Arena
+		v := a.NewArray()
+		v.SetArrayItem(0, MustParse(`"ext1"`))
+		v.SetArrayItem(1, MustParse(`"ext2"`))
+		v.Del("0")
+
+		checkTailCleared(t, v)
+
+		a.Reset()
+		checkTailCleared(t, &a.c.vs[:cap(a.c.vs)][0])
+	})
+}

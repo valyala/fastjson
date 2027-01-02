@@ -16,7 +16,9 @@ func (o *Object) Del(key string) {
 		for i := range kvs {
 			kv := &kvs[i]
 			if kv.k == key {
-				o.kvs = append(o.kvs[:i], o.kvs[i+1:]...)
+				copy(kvs[i:], kvs[i+1:])
+				clear(kvs[len(kvs)-1:])
+				o.kvs = kvs[:len(kvs)-1]
 				return
 			}
 		}
@@ -29,7 +31,9 @@ func (o *Object) Del(key string) {
 	for i := range kvs {
 		kv := &kvs[i]
 		if kv.k == key {
-			o.kvs = append(o.kvs[:i], o.kvs[i+1:]...)
+			copy(kvs[i:], kvs[i+1:])
+			clear(kvs[len(kvs)-1:])
+			o.kvs = kvs[:len(kvs)-1]
 			return
 		}
 	}
@@ -49,7 +53,10 @@ func (v *Value) Del(key string) {
 		if err != nil || n < 0 || n >= len(v.a) {
 			return
 		}
-		v.a = append(v.a[:n], v.a[n+1:]...)
+		a := v.a
+		copy(a[n:], a[n+1:])
+		a[len(a)-1] = nil
+		v.a = a[:len(a)-1]
 	}
 }
 
